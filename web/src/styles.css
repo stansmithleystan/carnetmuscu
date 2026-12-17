@@ -341,3 +341,69 @@ h1, h2, p { margin: 0; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }
+
+/* ---------- Écran de chargement (3 s) ---------- */
+.splash {
+  position: fixed; inset: 0; z-index: 100; overflow: hidden;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 40px;
+  padding: calc(var(--top) + 20px) 28px calc(var(--bottom) + 20px);
+  background: radial-gradient(circle at 50% 38%, #24161c, var(--bg) 62%);
+}
+.splash.out { animation: splash-out 0.45s ease-in forwards; }
+@keyframes splash-out { to { opacity: 0; transform: scale(1.18); filter: blur(6px); } }
+
+.splash-stage { position: relative; width: 100%; height: 260px; perspective: 1000px; display: grid; place-items: center; }
+.barbell-lift { transform-style: preserve-3d; animation: lift 1.5s ease-in-out infinite alternate; }
+@keyframes lift { from { transform: translateY(14px); } to { transform: translateY(-14px); } }
+.barbell {
+  position: relative; width: 0; height: 0; transform-style: preserve-3d;
+  animation: barbell-spin 3s cubic-bezier(0.45, 0, 0.25, 1) infinite;
+}
+@keyframes barbell-spin {
+  from { transform: rotateX(-16deg) rotateY(-30deg); }
+  to { transform: rotateX(-16deg) rotateY(330deg); }
+}
+.bar, .sleeve, .disc { position: absolute; left: 0; top: 0; }
+.bar {
+  width: 340px; height: 9px; margin: -4.5px 0 0 -170px; border-radius: 5px;
+  background: linear-gradient(180deg, #f2f4f7, #8d929b 55%, #4b4f57);
+}
+.bar.flat { transform: rotateX(90deg); }
+.sleeve {
+  width: 80px; height: 15px; margin: -7.5px 0 0 -40px; border-radius: 4px;
+  background: linear-gradient(180deg, #ffffff, #a9aeb6 50%, #5a5e66);
+}
+.plate-slot, .collar-slot {
+  position: absolute; left: 0; top: 0; transform-style: preserve-3d;
+  transform: translateX(var(--to)); animation: load-plate 0.7s var(--spring) both;
+}
+.collar-slot { animation-delay: 2.5s; }
+/* pas d'opacité ici : elle aplatirait la 3D */
+@keyframes load-plate {
+  from { transform: translateX(var(--from)) scale(0.2); visibility: hidden; }
+  to { transform: translateX(var(--to)) scale(1); visibility: visible; }
+}
+.side { position: absolute; left: 0; top: 0; transform-style: preserve-3d; }
+.disc { border-radius: 50%; display: grid; place-items: center; }
+.disc > * { grid-area: 1 / 1; }
+.disc-ring { width: 70%; height: 70%; border-radius: 50%; border: 3px solid rgba(0, 0, 0, 0.22); }
+.disc-hub { width: 20%; height: 20%; border-radius: 50%; background: #c9ccd2; border: 3px solid #8d929b; }
+.disc.collar { width: 30px; height: 30px; margin: -15px 0 0 -15px; background: #d7dae0; border: 4px solid #8d929b; }
+.floor-shadow {
+  position: absolute; bottom: 4px; left: 50%; width: 260px; height: 26px; margin-left: -130px;
+  border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 68, 51, 0.35), transparent);
+  animation: shadow 1.5s ease-in-out infinite alternate;
+}
+@keyframes shadow { from { transform: scale(1.1); opacity: 0.9; } to { transform: scale(0.8); opacity: 0.5; } }
+
+.splash-txt { width: 100%; max-width: 340px; }
+.splash-title { font-size: 34px; font-weight: 900; letter-spacing: -1px; text-align: center; animation: enter-card 0.8s var(--spring) both; }
+.splash-title span { color: var(--accent); }
+.splash-bar { height: 8px; margin-top: 18px; border-radius: 999px; background: var(--card2); overflow: hidden; }
+.splash-bar > div {
+  height: 100%; border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent), var(--accent2));
+  box-shadow: 0 0 12px rgba(255, 68, 51, 0.7);
+}
+.splash-row { display: flex; justify-content: space-between; margin-top: 10px; font-size: 13px; color: var(--mute); font-weight: 600; }
+.splash-row b { color: var(--ink); font-variant-numeric: tabular-nums; }

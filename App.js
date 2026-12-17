@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ScrollView, KeyboardAvoidingView, Platform, ActivityIndicator, View, Text, StyleSheet } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
@@ -10,6 +10,7 @@ import { EMPTY, loadCache, saveCache, loadFromFirestore, saveSession, saveProfil
 import { useTheme } from './src/theme';
 import { useRestTimer } from './src/useRestTimer';
 import CoverScreen from './src/components/CoverScreen';
+import SplashScreen from './src/components/SplashScreen';
 import Header from './src/components/Header';
 import SessionView from './src/components/SessionView';
 import ProgressView from './src/components/ProgressView';
@@ -209,7 +210,7 @@ function Carnet({ uid }) {
 // Couverture → Carnet (sans page de connexion)
 // Si aucun compte n'est déjà ouvert sur le téléphone, un compte anonyme Firebase est créé
 // automatiquement. Sans réseau, le carnet fonctionne en local (identifiant « local »).
-function Root() {
+function Screens() {
   const t = useTheme();
   const [uid, setUid] = useState(null);
   const [screen, setScreen] = useState('cover'); // 'cover' | 'app'
@@ -246,6 +247,18 @@ function Root() {
   }
 
   return <Carnet key={uid} uid={uid} />;
+}
+
+// Écran de chargement de 3 s posé par-dessus : en s'effaçant, il laisse voir la couverture
+function Root() {
+  const [loading, setLoading] = useState(true);
+  const endLoading = useCallback(() => setLoading(false), []);
+  return (
+    <View style={styles.flex}>
+      <Screens />
+      {loading ? <SplashScreen onDone={endLoading} /> : null}
+    </View>
+  );
 }
 
 export default function App() {

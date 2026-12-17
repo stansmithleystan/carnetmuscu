@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { seanceDuJour, sessionKey, todayFr } from '@shared/data.js';
 import { load, save } from './storage';
 import { useRestTimer } from './useRestTimer';
 import { Enter } from './components/ui';
 import Cover from './components/Cover';
+import Splash from './components/Splash';
 import Header from './components/Header';
 import SessionView from './components/SessionView';
 import ProgressView from './components/ProgressView';
@@ -123,5 +124,12 @@ export default function App() {
     setScreen('app');
     window.scrollTo({ top: 0 });
   };
-  return screen === 'cover' ? <Cover onStart={start} /> : <Carnet />;
+  const [loading, setLoading] = useState(true);
+  const endLoading = useCallback(() => setLoading(false), []);
+  return (
+    <>
+      {screen === 'cover' ? <Cover onStart={start} /> : <Carnet />}
+      {loading ? <Splash onDone={endLoading} /> : null}
+    </>
+  );
 }
