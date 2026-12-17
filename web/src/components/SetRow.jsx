@@ -1,4 +1,4 @@
-import { vibrate } from '../useRestTimer';
+import { hapticTap } from '../useRestTimer';
 
 // Une série : kg, reps, case « faite » qui se retourne en 3D. prev = [kg, reps] de la semaine précédente.
 export default function SetRow({ label, value, prev, prevWeek, onChange, onToggle }) {
@@ -30,7 +30,7 @@ export default function SetRow({ label, value, prev, prevWeek, onChange, onToggl
           role="checkbox"
           aria-checked={!!done}
           aria-label={`Série ${label} faite`}
-          onClick={() => { vibrate(done ? 8 : [12, 40, 20]); onToggle(); }}
+          onClick={() => { hapticTap(done ? 8 : [12, 40, 20]); onToggle(); }}
         >
           <span className="check-inner">
             <span className="check-face front">✓</span>

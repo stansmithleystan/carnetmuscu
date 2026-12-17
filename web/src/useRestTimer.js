@@ -25,6 +25,35 @@ export function vibrate(pattern) {
   if (navigator.vibrate) navigator.vibrate(pattern);
 }
 
+// iPhone : Safari ne permet pas de faire vibrer, mais depuis iOS 18 il donne un petit
+// retour haptique quand on bascule un interrupteur (<input switch>). On en garde un
+// invisible et on le bascule. Ne marche que pendant un toucher de l'utilisateur.
+let hapticLabel;
+function iosTick() {
+  try {
+    if (!hapticLabel) {
+      hapticLabel = document.createElement('label');
+      hapticLabel.setAttribute('aria-hidden', 'true');
+      hapticLabel.style.cssText = 'position:fixed;left:-9999px;top:0;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none';
+      const input = document.createElement('input');
+      input.type = 'checkbox';
+      input.setAttribute('switch', '');
+      input.tabIndex = -1;
+      hapticLabel.appendChild(input);
+      document.body.appendChild(hapticLabel);
+    }
+    hapticLabel.click();
+  } catch {
+    // pas de retour haptique disponible
+  }
+}
+
+// Retour haptique au toucher : vibration sur Android, petit « tic » sur iPhone
+export function hapticTap(pattern) {
+  if (navigator.vibrate) navigator.vibrate(pattern);
+  else iosTick();
+}
+
 // Minuteur de repos : start(secondes, nomExercice), addTime(15), stop()
 export function useRestTimer() {
   const [timer, setTimer] = useState(null); // { end, total, label }
