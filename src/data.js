@@ -2,10 +2,10 @@
 // Chaque exercice : [nom, séries, reps visées, repos en secondes, conseil, +1 série en semaines 7-8 ?]
 
 export const COLORS = {
-  red: '#e2382b',
-  blue: '#1f6fd1',
-  yellow: '#d89a00',
-  green: '#1d8a4e',
+  red: '#ff4433',
+  blue: '#3b82ff',
+  yellow: '#ffb020',
+  green: '#22d67a',
 };
 
 export const SEANCES = [

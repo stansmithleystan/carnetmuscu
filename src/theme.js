@@ -1,27 +1,25 @@
-import { useColorScheme } from 'react-native';
-
-const light = {
-  bg: '#f4f3ef',
-  card: '#ffffff',
-  ink: '#16181d',
-  mute: '#62656d',
-  line: '#e2e0da',
-  field: '#f7f6f2',
-  ok: '#1d8a4e',
-  accent: '#e2382b',
-};
-
-const dark = {
-  bg: '#121418',
-  card: '#1c1f25',
-  ink: '#eef0f3',
-  mute: '#9aa0aa',
-  line: '#2c3038',
-  field: '#14161b',
-  ok: '#43c07a',
-  accent: '#e2382b',
+// Thème unique, sombre, pensé pour la salle (lisible, contrasté, couleurs vives)
+const theme = {
+  bg: '#0a0c11',
+  bg2: '#11151d',
+  card: '#141922',
+  card2: '#1b2130',
+  ink: '#f3f5f9',
+  mute: '#8a93a6',
+  line: '#232a38',
+  field: '#0d1016',
+  ok: '#22d67a',
+  accent: '#ff4433',
+  accent2: '#ff9a3d',
 };
 
 export function useTheme() {
-  return useColorScheme() === 'dark' ? dark : light;
+  return theme;
+}
+
+// Éclaircit (f > 0) ou assombrit (f < 0) une couleur hexadécimale
+export function shade(hex, f) {
+  const n = parseInt(hex.slice(1, 7), 16);
+  const mix = (c) => Math.round(f < 0 ? c * (1 + f) : c + (255 - c) * f);
+  return `#${[n >> 16, (n >> 8) & 255, n & 255].map((c) => mix(c).toString(16).padStart(2, '0')).join('')}`;
 }

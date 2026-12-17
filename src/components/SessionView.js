@@ -1,7 +1,10 @@
 import React from 'react';
-import { View, Text, TextInput, Pressable, StyleSheet } from 'react-native';
+import { View, Text, TextInput, StyleSheet } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { SEANCES, PHASES, sessionKey, nbSeries, formatRest } from '../data';
-import { useTheme } from '../theme';
+import { useTheme, shade } from '../theme';
+import { Enter, GrowBar, Press3D } from '../anim';
+import Hero from './Hero';
 import SetRow from './SetRow';
 
 export default function SessionView({ data, week, seanceId, updateSet, toggleSet, setDate, startRest }) {
@@ -9,39 +12,60 @@ export default function SessionView({ data, week, seanceId, updateSet, toggleSet
   const seance = SEANCES.find((s) => s.id === seanceId);
   const session = data.sessions[sessionKey(seanceId, week)] || { sets: {} };
   const previous = data.sessions[sessionKey(seanceId, week - 1)];
+  const k = `${seanceId}-${week}`;
+
+  let total = 0;
+  let done = 0;
+  seance.exercises.forEach((ex, i) => {
+    const n = nbSeries(ex, week);
+    total += n;
+    for (let j = 0; j < n; j += 1) if (((session.sets[i] || [])[j] || [])[2]) done += 1;
+  });
+  const pct = total ? Math.round((done / total) * 100) : 0;
 
   return (
     <View>
-      <View style={[styles.phase, { backgroundColor: t.ink }]}>
-        <View style={{ flex: 1 }}>
-          <Text style={[styles.phaseTitle, { color: t.bg }]}>
-            {seance.name} · semaine {week}
-          </Text>
-          <Text style={[styles.phaseTxt, { color: t.bg }]}>{PHASES[week]}</Text>
+      <Hero
+        key={k}
+        color={seance.color}
+        kicker={`${seance.tag} · semaine ${week}`}
+        title={seance.name}
+        subtitle={PHASES[week]}
+        right={(
+          <View>
+            <Text style={styles.dateLab}>Date</Text>
+            <TextInput
+              value={session.date || ''}
+              onChangeText={setDate}
+              placeholder="jj/mm/aaaa"
+              placeholderTextColor="rgba(255,255,255,0.45)"
+              keyboardType="numbers-and-punctuation"
+              style={styles.date}
+            />
+          </View>
+        )}
+      >
+        <View style={styles.progRow}>
+          <Text style={styles.progTxt}>{done} / {total} séries</Text>
+          <Text style={styles.progPct}>{pct} %</Text>
         </View>
-        <View>
-          <Text style={[styles.dateLab, { color: t.bg }]}>Date</Text>
-          <TextInput
-            value={session.date || ''}
-            onChangeText={setDate}
-            placeholder="jj/mm/aaaa"
-            placeholderTextColor={t.mute}
-            keyboardType="numbers-and-punctuation"
-            style={[styles.date, { backgroundColor: t.bg, color: t.ink }]}
-          />
-        </View>
-      </View>
+        <GrowBar value={total ? done / total : 0} colors={['#ffffff', 'rgba(255,255,255,0.75)']} height={10} />
+      </Hero>
 
       {seance.exercises.map((ex, i) => {
         const n = nbSeries(ex, week);
         const rows = [];
+        let exDone = 0;
         for (let j = 0; j < n; j += 1) {
           const extra = ex[5] && j === ex[1];
+          const value = (session.sets[i] || [])[j];
+          if (value && value[2]) exDone += 1;
           rows.push(
             <SetRow
               key={j}
               label={extra ? '+1' : String(j + 1)}
-              value={(session.sets[i] || [])[j]}
+              value={value}
+              color={seance.color}
               prev={previous ? (previous.sets[i] || [])[j] : null}
               prevWeek={week - 1}
               onChange={(field, v) => updateSet(i, j, field, v)}
@@ -52,21 +76,39 @@ export default function SessionView({ data, week, seanceId, updateSet, toggleSet
             />,
           );
         }
+        const complete = exDone === n;
+
         return (
-          <View key={ex[0]} style={[styles.card, { backgroundColor: t.card, borderColor: t.line }]}>
-            <View style={[styles.cardHead, { borderLeftColor: seance.color }]}>
-              <Text style={[styles.exName, { color: t.ink }]}>{ex[0]}</Text>
-              <Text style={[styles.meta, { color: t.mute }]}>
-                <Text style={{ color: t.ink, fontWeight: '600' }}>{n} × {ex[2]}</Text> reps · repos{' '}
-                <Text style={{ color: t.ink, fontWeight: '600' }}>{formatRest(ex[3])}</Text>
-              </Text>
-              <Text style={[styles.tip, { color: t.mute }]}>{ex[4]}</Text>
+          <Enter key={`${k}-${i}`} delay={90 * (i + 1)}>
+            <View style={[styles.card, { backgroundColor: t.card, borderColor: complete ? t.ok : t.line }]}>
+              <View style={styles.cardHead}>
+                <LinearGradient colors={[seance.color, shade(seance.color, -0.45)]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.badge, { shadowColor: seance.color }]}>
+                  <Text style={styles.badgeTxt}>{String(i + 1).padStart(2, '0')}</Text>
+                </LinearGradient>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.exName, { color: t.ink }]}>{ex[0]}</Text>
+                  <View style={styles.metaRow}>
+                    <View style={[styles.chip, { backgroundColor: t.card2 }]}>
+                      <Text style={[styles.chipTxt, { color: t.ink }]}>{n} × {ex[2]}</Text>
+                    </View>
+                    <View style={[styles.chip, { backgroundColor: t.card2 }]}>
+                      <Text style={[styles.chipTxt, { color: t.mute }]}>repos {formatRest(ex[3])}</Text>
+                    </View>
+                    {complete ? (
+                      <View style={[styles.chip, { backgroundColor: 'rgba(34,214,122,0.15)' }]}>
+                        <Text style={[styles.chipTxt, { color: t.ok }]}>✓ Terminé</Text>
+                      </View>
+                    ) : null}
+                  </View>
+                  <Text style={[styles.tip, { color: t.mute }]}>{ex[4]}</Text>
+                </View>
+              </View>
+              <View style={styles.sets}>{rows}</View>
+              <Press3D onPress={() => startRest(ex[3], ex[0])} style={[styles.restBtn, { borderColor: shade(seance.color, -0.4), backgroundColor: shade(seance.color, -0.82) }]}>
+                <Text style={{ color: seance.color, fontWeight: '800' }}>⏱  Lancer le repos · {formatRest(ex[3])}</Text>
+              </Press3D>
             </View>
-            <View style={styles.sets}>{rows}</View>
-            <Pressable onPress={() => startRest(ex[3], ex[0])} style={[styles.restBtn, { borderColor: t.line }]}>
-              <Text style={{ color: t.mute, fontWeight: '600' }}>Lancer le repos · {formatRest(ex[3])}</Text>
-            </Pressable>
-          </View>
+          </Enter>
         );
       })}
 
@@ -78,20 +120,33 @@ export default function SessionView({ data, week, seanceId, updateSet, toggleSet
 }
 
 const styles = StyleSheet.create({
-  phase: { marginTop: 16, padding: 14, borderRadius: 14, flexDirection: 'row', gap: 12, alignItems: 'center' },
-  phaseTitle: { fontSize: 22, fontWeight: '800' },
-  phaseTxt: { fontSize: 13, opacity: 0.8, marginTop: 2 },
-  dateLab: { fontSize: 12, opacity: 0.8, marginBottom: 2 },
-  date: { width: 116, minHeight: 40, borderRadius: 8, paddingHorizontal: 8, fontSize: 15 },
-  card: { marginTop: 12, borderRadius: 14, borderWidth: 1, overflow: 'hidden' },
-  cardHead: { paddingTop: 14, paddingHorizontal: 14, paddingBottom: 8, borderLeftWidth: 6 },
-  exName: { fontSize: 19, fontWeight: '800' },
-  meta: { fontSize: 14, marginTop: 4 },
-  tip: { fontSize: 13, marginTop: 4 },
-  sets: { paddingHorizontal: 10, paddingBottom: 6 },
-  restBtn: {
-    marginHorizontal: 12, marginBottom: 14, minHeight: 44, borderRadius: 10, borderWidth: 1,
-    borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center',
+  dateLab: { color: 'rgba(255,255,255,0.75)', fontSize: 11, fontWeight: '700', marginBottom: 3, textTransform: 'uppercase', letterSpacing: 0.8 },
+  date: {
+    width: 116, minHeight: 40, borderRadius: 12, paddingHorizontal: 10, fontSize: 15, fontWeight: '700',
+    color: '#fff', backgroundColor: 'rgba(0,0,0,0.3)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)',
   },
-  foot: { fontSize: 13, textAlign: 'center', marginTop: 20 },
+  progRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginTop: 16, marginBottom: 7 },
+  progTxt: { color: 'rgba(255,255,255,0.85)', fontSize: 13, fontWeight: '700' },
+  progPct: { color: '#fff', fontSize: 20, fontWeight: '900' },
+  card: {
+    marginTop: 14, borderRadius: 22, borderWidth: 1, padding: 12,
+    shadowColor: '#000', shadowOpacity: 0.5, shadowRadius: 16, shadowOffset: { width: 0, height: 10 }, elevation: 6,
+  },
+  cardHead: { flexDirection: 'row', gap: 12, paddingHorizontal: 2, paddingTop: 2, paddingBottom: 8 },
+  badge: {
+    width: 42, height: 42, borderRadius: 13, alignItems: 'center', justifyContent: 'center',
+    shadowOpacity: 0.6, shadowRadius: 8, shadowOffset: { width: 0, height: 4 },
+  },
+  badgeTxt: { color: '#fff', fontSize: 16, fontWeight: '900' },
+  exName: { fontSize: 18, fontWeight: '900', letterSpacing: -0.3 },
+  metaRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 },
+  chip: { borderRadius: 9, paddingHorizontal: 8, paddingVertical: 3 },
+  chipTxt: { fontSize: 12, fontWeight: '800' },
+  tip: { fontSize: 13, marginTop: 6, fontStyle: 'italic' },
+  sets: { paddingBottom: 6 },
+  restBtn: {
+    marginTop: 4, minHeight: 46, borderRadius: 14, borderWidth: 1, borderStyle: 'dashed',
+    alignItems: 'center', justifyContent: 'center',
+  },
+  foot: { fontSize: 13, textAlign: 'center', marginTop: 22 },
 });

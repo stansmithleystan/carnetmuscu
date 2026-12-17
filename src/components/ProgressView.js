@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
-import { View, Text, Pressable, ScrollView, StyleSheet } from 'react-native';
+import { View, Text, ScrollView, StyleSheet } from 'react-native';
 import { SEANCES, WEEKS, sessionKey, toNumber } from '../data';
-import { useTheme } from '../theme';
+import { useTheme, shade } from '../theme';
+import { Enter, GrowBar, Press3D } from '../anim';
+import Hero from './Hero';
 
 // Meilleure série d'une semaine : la plus lourde, puis le plus de reps
 function bestSet(session, exIndex) {
@@ -34,23 +36,25 @@ export default function ProgressView({ data }) {
 
   return (
     <View>
-      <View style={[styles.phase, { backgroundColor: t.ink }]}>
-        <Text style={[styles.phaseTitle, { color: t.bg }]}>Progression</Text>
-        <Text style={[styles.phaseTxt, { color: t.bg }]}>Meilleure série de chaque semaine</Text>
-      </View>
+      <Hero
+        color={seance.color}
+        kicker="Progression"
+        title={gain != null ? `${gain > 0 ? '+' : ''}${fr(gain)} kg` : 'Tes charges'}
+        subtitle={gain != null ? `depuis la semaine ${withKg[0].w} · ${seance.exercises[exIndex][0]}` : 'Meilleure série de chaque semaine'}
+      />
 
       <Text style={[styles.label, { color: t.mute }]}>Séance</Text>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
         {SEANCES.map((s) => {
           const on = s.id === seanceId;
           return (
-            <Pressable
+            <Press3D
               key={s.id}
               onPress={() => { setSeanceId(s.id); setExIndex(0); }}
-              style={[styles.chip, { backgroundColor: on ? s.color : t.card, borderColor: on ? s.color : t.line }]}
+              style={[styles.chip, { backgroundColor: on ? shade(s.color, -0.7) : t.card, borderColor: on ? s.color : t.line }]}
             >
-              <Text style={{ color: on ? '#fff' : t.ink, fontWeight: '600' }}>{s.name}</Text>
-            </Pressable>
+              <Text style={{ color: on ? '#fff' : t.ink, fontWeight: '800' }}>{s.name}</Text>
+            </Press3D>
           );
         })}
       </ScrollView>
@@ -60,39 +64,38 @@ export default function ProgressView({ data }) {
         {seance.exercises.map((ex, i) => {
           const on = i === exIndex;
           return (
-            <Pressable
+            <Press3D
               key={ex[0]}
               onPress={() => setExIndex(i)}
-              style={[styles.exChip, { backgroundColor: on ? t.ink : t.card, borderColor: on ? t.ink : t.line }]}
+              style={[styles.exChip, { backgroundColor: on ? seance.color : t.card, borderColor: on ? seance.color : t.line }]}
             >
-              <Text style={{ color: on ? t.bg : t.ink, fontSize: 14 }}>{ex[0]}</Text>
-            </Pressable>
+              <Text style={{ color: on ? '#fff' : t.ink, fontSize: 13, fontWeight: on ? '800' : '500' }}>{ex[0]}</Text>
+            </Press3D>
           );
         })}
       </View>
 
-      <View style={[styles.card, { backgroundColor: t.card, borderColor: t.line }]}>
-        {gain != null ? (
-          <Text style={[styles.gainTxt, { color: t.mute }]}>
-            <Text style={[styles.gain, { color: t.ok }]}>{gain > 0 ? '+' : ''}{fr(gain)} kg</Text> depuis la semaine {withKg[0].w}
-          </Text>
-        ) : (
+      <Enter key={`${seanceId}-${exIndex}`} style={[styles.card, { backgroundColor: t.card, borderColor: t.line }]}>
+        {gain == null ? (
           <Text style={[styles.gainTxt, { color: t.mute }]}>Note au moins deux semaines pour voir ta progression.</Text>
-        )}
-        {rows.map((r) => (
+        ) : null}
+        {rows.map((r, i) => (
           <View key={r.w} style={styles.barRow}>
             <Text style={[styles.week, { color: t.mute }]}>S{r.w}</Text>
-            <View style={[styles.track, { backgroundColor: t.field }]}>
-              {r.best && r.best.kg ? (
-                <View style={[styles.bar, { width: `${Math.max(4, (r.best.kg / max) * 100)}%`, backgroundColor: seance.color }]} />
-              ) : null}
-            </View>
-            <Text style={[styles.val, { color: t.ink }]}>
+            <GrowBar
+              style={{ flex: 1 }}
+              height={16}
+              delay={i * 60}
+              track={t.field}
+              value={r.best && r.best.kg ? Math.max(0.04, r.best.kg / max) : 0}
+              colors={[shade(seance.color, -0.3), seance.color]}
+            />
+            <Text style={[styles.val, { color: r.best ? t.ink : t.mute }]}>
               {r.best ? `${r.best.kg != null ? fr(r.best.kg) : '–'} kg × ${r.best.reps ?? '–'}` : '—'}
             </Text>
           </View>
         ))}
-      </View>
+      </Enter>
 
       <Text style={[styles.foot, { color: t.mute }]}>
         Rappel du programme : la progression se mesure aussi en répétitions propres, pas seulement en kilos.
@@ -102,21 +105,18 @@ export default function ProgressView({ data }) {
 }
 
 const styles = StyleSheet.create({
-  phase: { marginTop: 16, padding: 14, borderRadius: 14 },
-  phaseTitle: { fontSize: 22, fontWeight: '800' },
-  phaseTxt: { fontSize: 13, opacity: 0.8, marginTop: 2 },
-  label: { fontSize: 13, marginTop: 16, marginBottom: 6 },
-  chips: { gap: 6, paddingRight: 8 },
-  chip: { minHeight: 40, paddingHorizontal: 14, borderRadius: 20, borderWidth: 1, justifyContent: 'center' },
+  label: { fontSize: 11, fontWeight: '800', letterSpacing: 1, textTransform: 'uppercase', marginTop: 18, marginBottom: 8 },
+  chips: { gap: 6, paddingRight: 8, paddingVertical: 2 },
+  chip: { minHeight: 40, paddingHorizontal: 16, borderRadius: 20, borderWidth: 1.5, justifyContent: 'center' },
   exList: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  exChip: { paddingVertical: 8, paddingHorizontal: 12, borderRadius: 10, borderWidth: 1 },
-  card: { marginTop: 14, padding: 14, borderRadius: 14, borderWidth: 1 },
+  exChip: { paddingVertical: 8, paddingHorizontal: 12, borderRadius: 12, borderWidth: 1 },
+  card: {
+    marginTop: 16, padding: 16, borderRadius: 22, borderWidth: 1,
+    shadowColor: '#000', shadowOpacity: 0.5, shadowRadius: 16, shadowOffset: { width: 0, height: 10 },
+  },
   gainTxt: { fontSize: 14, marginBottom: 10 },
-  gain: { fontSize: 28, fontWeight: '800' },
-  barRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 5 },
-  week: { width: 28, fontWeight: '700' },
-  track: { flex: 1, height: 14, borderRadius: 7, overflow: 'hidden' },
-  bar: { height: '100%', borderRadius: 7 },
-  val: { width: 100, textAlign: 'right', fontSize: 14, fontWeight: '600' },
-  foot: { fontSize: 13, marginTop: 14 },
+  barRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 },
+  week: { width: 26, fontWeight: '900' },
+  val: { width: 96, textAlign: 'right', fontSize: 13, fontWeight: '800' },
+  foot: { fontSize: 13, marginTop: 16 },
 });

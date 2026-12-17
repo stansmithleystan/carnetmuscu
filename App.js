@@ -1,50 +1,103 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ScrollView, KeyboardAvoidingView, Platform, ActivityIndicator, View, StyleSheet } from 'react-native';
+import { ScrollView, KeyboardAvoidingView, Platform, ActivityIndicator, View, Text, StyleSheet } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { onAuthStateChanged, signInAnonymously } from 'firebase/auth';
 
+import { auth } from './src/firebase';
 import { seanceDuJour, sessionKey, todayFr } from './src/data';
-import { loadData, saveData, EMPTY } from './src/storage';
+import { EMPTY, loadCache, saveCache, loadFromFirestore, saveSession, saveProfile } from './src/storage';
 import { useTheme } from './src/theme';
 import { useRestTimer } from './src/useRestTimer';
+import CoverScreen from './src/components/CoverScreen';
 import Header from './src/components/Header';
 import SessionView from './src/components/SessionView';
 import ProgressView from './src/components/ProgressView';
 import TestsView from './src/components/TestsView';
 import RestTimerBar from './src/components/RestTimerBar';
+import { Enter } from './src/anim';
 
-function Carnet() {
+const PROFILE = '__profile__'; // marqueur « semaine + tests à enregistrer »
+
+function Carnet({ uid }) {
   const t = useTheme();
   const [data, setData] = useState(EMPTY);
   const [loaded, setLoaded] = useState(false);
+  const [status, setStatus] = useState('Chargement…');
   const [view, setView] = useState('log');
   const [seanceId, setSeanceId] = useState(seanceDuJour());
   const dataRef = useRef(data);
+  const dirty = useRef(new Set()); // ce qui reste à envoyer à Firestore
   const scrollRef = useRef(null);
   const rest = useRestTimer();
 
   dataRef.current = data;
 
-  // Chargement au démarrage
+  // 1) copie locale pour ouvrir tout de suite, 2) Firestore pour la version à jour
   useEffect(() => {
-    loadData().then((d) => {
-      setData(d);
-      setLoaded(true);
-    });
-  }, []);
+    let alive = true;
+    (async () => {
+      const cached = await loadCache(uid);
+      if (alive && cached) {
+        setData(cached);
+        setLoaded(true);
+      }
+      if (uid === 'local') {
+        // mode sans compte : tout reste sur ce téléphone
+        if (alive) { setStatus('Sur ce téléphone'); setLoaded(true); }
+        return;
+      }
+      try {
+        const remote = await loadFromFirestore(uid);
+        if (!alive) return;
+        setData((local) => {
+          // ce que tu as modifié pendant le chargement est gardé
+          const merged = { ...remote, sessions: { ...remote.sessions } };
+          dirty.current.forEach((k) => {
+            if (k === PROFILE) { merged.week = local.week; merged.tests = local.tests; }
+            else if (local.sessions[k]) merged.sessions[k] = local.sessions[k];
+          });
+          saveCache(uid, merged);
+          return merged;
+        });
+        setStatus('Synchronisé ✓');
+      } catch (e) {
+        if (alive) setStatus(cached ? 'Hors connexion · données de ce téléphone' : 'Impossible de charger le carnet');
+      }
+      if (alive) setLoaded(true);
+    })();
+    return () => { alive = false; };
+  }, [uid]);
 
-  // Sauvegarde automatique (après une courte pause de saisie)
+  // Enregistrement : copie locale tout de suite, Firestore après une courte pause de saisie
   useEffect(() => {
     if (!loaded) return undefined;
-    const id = setTimeout(() => saveData(data), 400);
+    saveCache(uid, data);
+    if (uid === 'local') { dirty.current.clear(); return undefined; }
+    if (!dirty.current.size) return undefined;
+    const id = setTimeout(async () => {
+      const keys = [...dirty.current];
+      setStatus('Enregistrement…');
+      try {
+        await Promise.all(
+          keys.map((k) => (k === PROFILE
+            ? saveProfile(uid, dataRef.current)
+            : saveSession(uid, k, dataRef.current.sessions[k] || { sets: {} }))),
+        );
+        keys.forEach((k) => dirty.current.delete(k));
+        setStatus('Enregistré ✓');
+      } catch (e) {
+        setStatus('Pas de connexion · sera envoyé plus tard');
+      }
+    }, 800);
     return () => clearTimeout(id);
-  }, [data, loaded]);
+  }, [data, loaded, uid]);
 
   const week = data.week;
   const key = sessionKey(seanceId, week);
 
-  // Met à jour la séance affichée ; date du jour posée automatiquement à la première saisie
   const editSession = (fn) => {
+    dirty.current.add(key);
     setData((prev) => {
       const old = prev.sessions[key] || { sets: {} };
       const session = { ...old, sets: { ...old.sets } };
@@ -79,15 +132,20 @@ function Carnet() {
   };
 
   const setDate = (value) => {
+    dirty.current.add(key);
     setData((prev) => {
       const old = prev.sessions[key] || { sets: {} };
       return { ...prev, sessions: { ...prev.sessions, [key]: { ...old, date: value } } };
     });
   };
 
-  const setWeek = (w) => setData((prev) => ({ ...prev, week: w }));
+  const setWeek = (w) => {
+    dirty.current.add(PROFILE);
+    setData((prev) => ({ ...prev, week: w }));
+  };
 
   const setTest = (id, index, value) => {
+    dirty.current.add(PROFILE);
     setData((prev) => {
       const values = [...(prev.tests[id] || ['', ''])];
       values[index] = value;
@@ -95,33 +153,28 @@ function Carnet() {
     });
   };
 
-  const changeView = (v) => {
-    setView(v);
-    if (scrollRef.current) scrollRef.current.scrollTo({ y: 0, animated: false });
-  };
-  const changeSeance = (id) => {
-    setSeanceId(id);
-    if (scrollRef.current) scrollRef.current.scrollTo({ y: 0, animated: false });
-  };
+  const toTop = () => scrollRef.current && scrollRef.current.scrollTo({ y: 0, animated: false });
 
   if (!loaded) {
     return (
       <View style={[styles.center, { backgroundColor: t.bg }]}>
         <ActivityIndicator color={t.accent} />
+        <Text style={{ color: t.mute, marginTop: 10 }}>{status}</Text>
       </View>
     );
   }
 
   return (
     <SafeAreaView style={[styles.flex, { backgroundColor: t.bg }]} edges={['top', 'left', 'right']}>
-      <StatusBar style="auto" />
+      <StatusBar style="light" />
       <Header
         view={view}
-        setView={changeView}
+        setView={(v) => { setView(v); toTop(); }}
         week={week}
         setWeek={setWeek}
         seanceId={seanceId}
-        setSeanceId={changeSeance}
+        setSeanceId={(id) => { setSeanceId(id); toTop(); }}
+        status={status}
       />
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView
@@ -131,6 +184,7 @@ function Carnet() {
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
         >
+          <Enter key={view} variant="page">
           {view === 'log' && (
             <SessionView
               data={data}
@@ -144,6 +198,7 @@ function Carnet() {
           )}
           {view === 'prog' && <ProgressView data={data} />}
           {view === 'tests' && <TestsView data={data} setTest={setTest} />}
+          </Enter>
         </ScrollView>
       </KeyboardAvoidingView>
       <RestTimerBar timer={rest.timer} remaining={rest.remaining} addTime={rest.addTime} stop={rest.stop} />
@@ -151,10 +206,52 @@ function Carnet() {
   );
 }
 
+// Couverture → Carnet (sans page de connexion)
+// Si aucun compte n'est déjà ouvert sur le téléphone, un compte anonyme Firebase est créé
+// automatiquement. Sans réseau, le carnet fonctionne en local (identifiant « local »).
+function Root() {
+  const t = useTheme();
+  const [uid, setUid] = useState(null);
+  const [screen, setScreen] = useState('cover'); // 'cover' | 'app'
+
+  useEffect(() => {
+    let tried = false;
+    return onAuthStateChanged(auth, async (u) => {
+      if (u) { setUid(u.uid); return; }
+      if (tried) return;
+      tried = true;
+      try {
+        await signInAnonymously(auth); // onAuthStateChanged reprend la main
+      } catch (e) {
+        setUid('local');
+      }
+    });
+  }, []);
+
+  if (screen === 'cover') {
+    return (
+      <>
+        <StatusBar style="light" />
+        <CoverScreen onStart={() => setScreen('app')} />
+      </>
+    );
+  }
+
+  if (!uid) {
+    return (
+      <View style={[styles.center, { backgroundColor: t.bg }]}>
+        <ActivityIndicator color={t.accent} />
+      </View>
+    );
+  }
+
+  return <Carnet key={uid} uid={uid} />;
+}
+
 export default function App() {
   return (
     <SafeAreaProvider>
-      <Carnet />
+      <Root />
     </SafeAreaProvider>
   );
 }
