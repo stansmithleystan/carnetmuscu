@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Vibration } from 'react-native';
+import { cancelRestNotification, scheduleRestNotification } from './restNotification';
 
 // Minuteur de repos : start(secondes, nomExercice), addTime(15), stop()
 export function useRestTimer() {
@@ -14,13 +15,23 @@ export function useRestTimer() {
       setRemaining(r);
       if (r === 0 && !buzzed.current) {
         buzzed.current = true;
-        Vibration.vibrate([0, 300, 150, 300]);
+        // au retour dans l'appli longtemps après la fin, la notification a déjà prévenu
+        if (Date.now() - timer.end < 3000) Vibration.vibrate([0, 300, 150, 300]);
       }
     };
     tick();
     const id = setInterval(tick, 250);
     return () => clearInterval(id);
   }, [timer]);
+
+  // Notification de fin de repos, pour être prévenu même téléphone en veille
+  useEffect(() => {
+    if (timer) scheduleRestNotification(timer.end, timer.label);
+    else cancelRestNotification();
+  }, [timer]);
+
+  // Déconnexion / fermeture du carnet : plus de notification en attente
+  useEffect(() => () => { cancelRestNotification(); }, []);
 
   const start = (seconds, label) => {
     buzzed.current = false;
