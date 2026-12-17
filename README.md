@@ -1,7 +1,9 @@
 # Carnet muscu (React Native, JavaScript)
 
 Ce carnet sert à suivre le programme Push · Pull · Jambes sur 8 semaines. Pour chaque série, tu notes les kg et les reps. Les chiffres de la semaine précédente s'affichent en rappel. L'appli comprend aussi un minuteur de repos qui vibre, une page de progression par exercice et une page pour les tests de fin de cycle.
-L'appli s'ouvre sur une page de couverture, puis sur une page de connexion (e-mail et mot de passe). Tes données sont enregistrées dans **Firebase (Firestore)**, rangées par compte. Une copie locale permet de noter même sans réseau : tout est envoyé dès que la connexion revient.
+L'appli s'ouvre sur une page de couverture, puis sur une page de connexion (e-mail et mot de passe). À la création d'un compte, un **mail de confirmation** est envoyé : le carnet ne s'ouvre qu'une fois le lien cliqué. Tes données sont enregistrées dans **Firebase (Firestore)**, rangées par compte, et le même compte fonctionne sur l'appli et sur le site. Une copie locale permet de noter même sans réseau : tout est envoyé dès que la connexion revient.
+
+Tant que `src/firebaseConfig.js` n'est pas rempli, l'appli et le site fonctionnent sans compte : le carnet reste sur l'appareil. Il est recopié dans ton compte à ta première connexion.
 
 ## Configurer Firebase (une seule fois, ~10 min)
 
@@ -9,10 +11,12 @@ L'appli s'ouvre sur une page de couverture, puis sur une page de connexion (e-ma
 2. **Authentication** > Commencer > onglet *Sign-in method* : active **Adresse e-mail/Mot de passe**.
 3. **Firestore Database** > Créer une base de données, en mode **production**, région `europe-west`.
 4. Firestore > onglet **Règles** : remplace le contenu par celui du fichier `firestore.rules` de ce dossier, puis clique sur **Publier**. Chaque compte ne pourra lire et écrire que son propre carnet.
-5. ⚙️ Paramètres du projet > Général > *Vos applications* > icône **Web (</>)** : donne-lui un nom, puis copie l'objet `firebaseConfig` et colle ses valeurs dans `src/firebaseConfig.js`.
-6. Reconstruis l'appli (voir plus bas) et réinstalle-la sur l'iPhone.
+5. ⚙️ Paramètres du projet > Général > *Vos applications* > icône **Web (</>)** : donne-lui un nom, puis copie l'objet `firebaseConfig` et colle ses valeurs dans `src/firebaseConfig.js`. Ce fichier sert à l'appli **et** au site. Ces valeurs ne sont pas secrètes : la sécurité vient des règles de l'étape 4.
+6. Reconstruis l'appli (voir plus bas) et réinstalle-la sur l'iPhone. Pour le site, envoie le changement sur GitHub : il se met à jour tout seul.
 
-Si tu avais déjà des séances dans l'ancienne version, elles sont envoyées automatiquement sur ton compte à la première connexion.
+Le mail de confirmation est envoyé par Firebase, en français. Tu peux changer son texte ou l'adresse d'expédition dans **Authentication > Modèles > Validation de l'adresse e-mail**. Pense à regarder dans les spams la première fois.
+
+Si tu avais déjà des séances notées sans compte, elles sont envoyées automatiquement sur ton compte à la première connexion.
 
 ## Installation
 
@@ -46,8 +50,11 @@ src/firebase.js              connexion à Firebase (Auth + Firestore)
 src/storage.js               lecture et écriture dans Firestore + copie locale
 src/components/CoverScreen.js  page de couverture
 src/components/LoginScreen.js  connexion, création de compte, mot de passe oublié
+src/components/VerifyEmailScreen.js  « Vérifie ta boîte mail » tant que l'adresse n'est pas confirmée
+src/dbFormat.js              format des données en ligne (commun à l'appli et au site)
+src/authMessages.js          messages d'erreur de connexion en français (communs)
 firestore.rules              règles de sécurité à coller dans la console Firebase
-src/theme.js                 couleurs, avec thème clair et thème sombre automatiques
+src/theme.js                 couleurs du thème sombre
 src/useRestTimer.js          minuteur de repos et vibration
 src/components/Header.js     choix de la vue, de la semaine et de la séance
 src/components/SessionView.js  cartes d'exercices de la séance

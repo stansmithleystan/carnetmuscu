@@ -8,7 +8,7 @@ const VIEWS = [
   { id: 'tests', label: 'Tests' },
 ];
 
-export default function Header({ view, setView, week, setWeek, seanceId, setSeanceId, status }) {
+export default function Header({ view, setView, week, setWeek, seanceId, setSeanceId, status, onLogout }) {
   const idx = VIEWS.findIndex((v) => v.id === view);
 
   return (
@@ -18,9 +18,14 @@ export default function Header({ view, setView, week, setWeek, seanceId, setSean
         <div className="brand">
           Carnet <span>muscu</span>
         </div>
-        <div className="status">
-          <i />
-          {status}
+        <div className="top-right">
+          <div className="status">
+            <i />
+            {status}
+          </div>
+          {onLogout ? (
+            <Press className="logout" onClick={onLogout} aria-label="Se déconnecter" title="Se déconnecter">⏻</Press>
+          ) : null}
         </div>
       </div>
 

@@ -1,35 +1,85 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { onAuthStateChanged, signOut } from 'firebase/auth';
 import { seanceDuJour, sessionKey, todayFr } from '@shared/data.js';
-import { load, save } from './storage';
+import { mergeDirty, PROFILE } from '@shared/dbFormat.js';
+import { EMPTY, LOCAL_UID, loadCache, saveCache, loadRemote, saveSession, saveProfile } from './storage';
+import { auth, isFirebaseConfigured } from './firebase';
 import { useRestTimer } from './useRestTimer';
 import { Enter } from './components/ui';
 import Cover from './components/Cover';
 import Splash from './components/Splash';
+import Login from './components/Login';
+import VerifyEmail from './components/VerifyEmail';
 import Header from './components/Header';
 import SessionView from './components/SessionView';
 import ProgressView from './components/ProgressView';
 import TestsView from './components/TestsView';
 import RestTimer from './components/RestTimer';
 
-function Carnet() {
-  const [data, setData] = useState(load);
-  const [status, setStatus] = useState('Sur ce téléphone');
+function Carnet({ uid, onLogout }) {
+  const local = uid === LOCAL_UID;
+  const [data, setData] = useState(() => loadCache(uid) || { ...EMPTY });
+  const [loaded, setLoaded] = useState(local);
+  const [status, setStatus] = useState(local ? 'Sur ce téléphone' : 'Chargement…');
   const [view, setView] = useState('log');
   const [seanceId, setSeanceId] = useState(seanceDuJour());
   const dataRef = useRef(data);
+  const dirty = useRef(new Set()); // ce qui reste à envoyer en ligne
   const rest = useRestTimer();
 
   dataRef.current = data;
 
-  // Enregistrement dans le navigateur à chaque modification
+  // Chargement de la version en ligne (la copie du navigateur est déjà affichée)
   useEffect(() => {
-    setStatus(save(data) ? 'Sur ce téléphone' : 'Stockage indisponible');
-  }, [data]);
+    if (local) return undefined;
+    let alive = true;
+    loadRemote(uid)
+      .then((remote) => {
+        if (!alive) return;
+        setData((current) => mergeDirty(remote, current, dirty.current));
+        setStatus('Synchronisé ✓');
+      })
+      .catch(() => {
+        if (alive) setStatus(loadCache(uid) ? 'Hors connexion · copie de cet appareil' : 'Impossible de charger le carnet');
+      })
+      .finally(() => { if (alive) setLoaded(true); });
+    return () => { alive = false; };
+  }, [uid, local]);
+
+  // Enregistrement : copie dans le navigateur tout de suite, en ligne après une courte pause de saisie
+  useEffect(() => {
+    if (!loaded) return undefined;
+    const ok = saveCache(uid, data);
+    if (local) { setStatus(ok ? 'Sur ce téléphone' : 'Stockage indisponible'); return undefined; }
+    if (!dirty.current.size) return undefined;
+    const id = setTimeout(async () => {
+      const keys = [...dirty.current];
+      setStatus('Enregistrement…');
+      try {
+        await Promise.all(keys.map((k) => (k === PROFILE
+          ? saveProfile(uid, dataRef.current)
+          : saveSession(uid, k, dataRef.current.sessions[k] || { sets: {} }))));
+        keys.forEach((k) => dirty.current.delete(k));
+        setStatus('Enregistré ✓');
+      } catch {
+        setStatus('Pas de connexion · sera envoyé plus tard');
+      }
+    }, 800);
+    return () => clearTimeout(id);
+  }, [data, loaded, uid, local]);
+
+  // Renvoie ce qui n'a pas pu partir dès que la connexion revient
+  useEffect(() => {
+    const retry = () => setData((d) => ({ ...d }));
+    window.addEventListener('online', retry);
+    return () => window.removeEventListener('online', retry);
+  }, []);
 
   const week = data.week;
   const key = sessionKey(seanceId, week);
 
   const editSession = (fn) => {
+    dirty.current.add(key);
     setData((prev) => {
       const old = prev.sessions[key] || { sets: {} };
       const session = { ...old, sets: { ...old.sets } };
@@ -64,15 +114,20 @@ function Carnet() {
   };
 
   const setDate = (value) => {
+    dirty.current.add(key);
     setData((prev) => {
       const old = prev.sessions[key] || { sets: {} };
       return { ...prev, sessions: { ...prev.sessions, [key]: { ...old, date: value } } };
     });
   };
 
-  const setWeek = (w) => setData((prev) => ({ ...prev, week: w }));
+  const setWeek = (w) => {
+    dirty.current.add(PROFILE);
+    setData((prev) => ({ ...prev, week: w }));
+  };
 
   const setTest = (id, index, value) => {
+    dirty.current.add(PROFILE);
     setData((prev) => {
       const values = [...(prev.tests[id] || ['', ''])];
       values[index] = value;
@@ -92,6 +147,7 @@ function Carnet() {
         seanceId={seanceId}
         setSeanceId={(id) => { setSeanceId(id); toTop(); }}
         status={status}
+        onLogout={onLogout}
       />
       <main className="content">
         <Enter key={view} variant="page">
@@ -115,20 +171,44 @@ function Carnet() {
   );
 }
 
-// Couverture → Carnet
-export default function App() {
+// Couverture → Connexion → Confirmation de l'e-mail → Carnet
+// Tant que Firebase n'est pas configuré (src/firebaseConfig.js), le carnet reste dans le navigateur.
+function Screens() {
   // L'adresse se termine par #carnet une fois l'appli ouverte : un rechargement y revient directement
   const [screen, setScreen] = useState(() => (window.location.hash === '#carnet' ? 'app' : 'cover'));
+  const [user, setUser] = useState(isFirebaseConfigured ? undefined : null); // undefined = en attente
+  const [, refresh] = useState(0);
+
+  useEffect(() => (isFirebaseConfigured ? onAuthStateChanged(auth, setUser) : undefined), []);
+
   const start = () => {
     window.history.replaceState(null, '', '#carnet');
     setScreen('app');
     window.scrollTo({ top: 0 });
   };
+  const back = () => {
+    window.history.replaceState(null, '', window.location.pathname);
+    setScreen('cover');
+  };
+  const logout = async () => {
+    await signOut(auth);
+    back();
+  };
+
+  if (screen === 'cover') return <Cover onStart={start} />;
+  if (!isFirebaseConfigured) return <Carnet key={LOCAL_UID} uid={LOCAL_UID} />;
+  if (user === undefined) return <div className="center-load"><span className="spinner" /></div>;
+  if (!user) return <Login onBack={back} />;
+  if (!user.emailVerified) return <VerifyEmail key={user.uid} user={user} onVerified={() => refresh((n) => n + 1)} />;
+  return <Carnet key={user.uid} uid={user.uid} onLogout={logout} />;
+}
+
+export default function App() {
   const [loading, setLoading] = useState(true);
   const endLoading = useCallback(() => setLoading(false), []);
   return (
     <>
-      {screen === 'cover' ? <Cover onStart={start} /> : <Carnet />}
+      <Screens />
       {loading ? <Splash onDone={endLoading} /> : null}
     </>
   );

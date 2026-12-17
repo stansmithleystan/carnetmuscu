@@ -9,6 +9,10 @@ on:
       - 'web/**'
       - 'src/data.js'
       - 'src/theme.js'
+      - 'src/firebaseConfig.js'
+      - 'src/dbFormat.js'
+      - 'src/authMessages.js'
+      - 'src/verifyQueue.js'
       - '.github/workflows/pages.yml'
 
 permissions:

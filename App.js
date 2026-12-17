@@ -2,14 +2,18 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ScrollView, KeyboardAvoidingView, Platform, ActivityIndicator, View, Text, StyleSheet } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import { onAuthStateChanged, signInAnonymously } from 'firebase/auth';
+import { onAuthStateChanged, signOut } from 'firebase/auth';
 
 import { auth } from './src/firebase';
 import { seanceDuJour, sessionKey, todayFr } from './src/data';
-import { EMPTY, loadCache, saveCache, loadFromFirestore, saveSession, saveProfile } from './src/storage';
+import { EMPTY, LOCAL_UID, loadCache, saveCache, loadFromFirestore, saveSession, saveProfile } from './src/storage';
+import { isFirebaseConfigured } from './src/firebaseConfig';
+import { mergeDirty, PROFILE } from './src/dbFormat';
 import { useTheme } from './src/theme';
 import { useRestTimer } from './src/useRestTimer';
 import CoverScreen from './src/components/CoverScreen';
+import LoginScreen from './src/components/LoginScreen';
+import VerifyEmailScreen from './src/components/VerifyEmailScreen';
 import SplashScreen from './src/components/SplashScreen';
 import Header from './src/components/Header';
 import SessionView from './src/components/SessionView';
@@ -18,9 +22,8 @@ import TestsView from './src/components/TestsView';
 import RestTimerBar from './src/components/RestTimerBar';
 import { Enter } from './src/anim';
 
-const PROFILE = '__profile__'; // marqueur « semaine + tests à enregistrer »
 
-function Carnet({ uid }) {
+function Carnet({ uid, onLogout }) {
   const t = useTheme();
   const [data, setData] = useState(EMPTY);
   const [loaded, setLoaded] = useState(false);
@@ -43,7 +46,7 @@ function Carnet({ uid }) {
         setData(cached);
         setLoaded(true);
       }
-      if (uid === 'local') {
+      if (uid === LOCAL_UID) {
         // mode sans compte : tout reste sur ce téléphone
         if (alive) { setStatus('Sur ce téléphone'); setLoaded(true); }
         return;
@@ -53,11 +56,7 @@ function Carnet({ uid }) {
         if (!alive) return;
         setData((local) => {
           // ce que tu as modifié pendant le chargement est gardé
-          const merged = { ...remote, sessions: { ...remote.sessions } };
-          dirty.current.forEach((k) => {
-            if (k === PROFILE) { merged.week = local.week; merged.tests = local.tests; }
-            else if (local.sessions[k]) merged.sessions[k] = local.sessions[k];
-          });
+          const merged = mergeDirty(remote, local, dirty.current);
           saveCache(uid, merged);
           return merged;
         });
@@ -74,7 +73,7 @@ function Carnet({ uid }) {
   useEffect(() => {
     if (!loaded) return undefined;
     saveCache(uid, data);
-    if (uid === 'local') { dirty.current.clear(); return undefined; }
+    if (uid === LOCAL_UID) { dirty.current.clear(); return undefined; }
     if (!dirty.current.size) return undefined;
     const id = setTimeout(async () => {
       const keys = [...dirty.current];
@@ -176,6 +175,7 @@ function Carnet({ uid }) {
         seanceId={seanceId}
         setSeanceId={(id) => { setSeanceId(id); toTop(); }}
         status={status}
+        onLogout={onLogout}
       />
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView
@@ -210,24 +210,23 @@ function Carnet({ uid }) {
 // Couverture → Carnet (sans page de connexion)
 // Si aucun compte n'est déjà ouvert sur le téléphone, un compte anonyme Firebase est créé
 // automatiquement. Sans réseau, le carnet fonctionne en local (identifiant « local »).
+// Couverture → Connexion → Confirmation de l'e-mail → Carnet
+// Tant que Firebase n'est pas configuré (src/firebaseConfig.js), le carnet reste sur le téléphone.
 function Screens() {
   const t = useTheme();
-  const [uid, setUid] = useState(null);
+  const [user, setUser] = useState(undefined); // undefined = on ne sait pas encore
+  const [, refresh] = useState(0);
   const [screen, setScreen] = useState('cover'); // 'cover' | 'app'
 
   useEffect(() => {
-    let tried = false;
-    return onAuthStateChanged(auth, async (u) => {
-      if (u) { setUid(u.uid); return; }
-      if (tried) return;
-      tried = true;
-      try {
-        await signInAnonymously(auth); // onAuthStateChanged reprend la main
-      } catch (e) {
-        setUid('local');
-      }
-    });
+    if (!isFirebaseConfigured) { setUser(null); return undefined; }
+    return onAuthStateChanged(auth, (u) => setUser(u && !u.isAnonymous ? u : null));
   }, []);
+
+  const logout = async () => {
+    await signOut(auth);
+    setScreen('cover');
+  };
 
   if (screen === 'cover') {
     return (
@@ -238,7 +237,9 @@ function Screens() {
     );
   }
 
-  if (!uid) {
+  if (!isFirebaseConfigured) return <Carnet key={LOCAL_UID} uid={LOCAL_UID} />;
+
+  if (user === undefined) {
     return (
       <View style={[styles.center, { backgroundColor: t.bg }]}>
         <ActivityIndicator color={t.accent} />
@@ -246,7 +247,25 @@ function Screens() {
     );
   }
 
-  return <Carnet key={uid} uid={uid} />;
+  if (!user) {
+    return (
+      <>
+        <StatusBar style="light" />
+        <LoginScreen onBack={() => setScreen('cover')} />
+      </>
+    );
+  }
+
+  if (!user.emailVerified) {
+    return (
+      <>
+        <StatusBar style="light" />
+        <VerifyEmailScreen key={user.uid} user={user} onVerified={() => refresh((n) => n + 1)} />
+      </>
+    );
+  }
+
+  return <Carnet key={user.uid} uid={user.uid} onLogout={logout} />;
 }
 
 // Écran de chargement de 3 s posé par-dessus : en s'effaçant, il laisse voir la couverture

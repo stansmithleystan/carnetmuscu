@@ -14,5 +14,7 @@ try {
   authInstance = getAuth(app); // déjà initialisé (rechargement à chaud)
 }
 
+authInstance.languageCode = 'fr'; // mails (confirmation, mot de passe) en français
+
 export const auth = authInstance;
 export const db = getFirestore(app);

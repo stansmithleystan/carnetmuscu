@@ -45,7 +45,7 @@ function WeekPill({ w, on, onPress }) {
   );
 }
 
-export default function Header({ view, setView, week, setWeek, seanceId, setSeanceId, status }) {
+export default function Header({ view, setView, week, setWeek, seanceId, setSeanceId, status, onLogout }) {
   const t = useTheme();
   const idx = VIEWS.findIndex((v) => v.id === view);
   const [segW, setSegW] = useState(0);
@@ -63,12 +63,24 @@ export default function Header({ view, setView, week, setWeek, seanceId, setSean
         <Text style={[styles.title, { color: t.ink }]}>
           Carnet <Text style={{ color: t.accent }}>muscu</Text>
         </Text>
-        {status ? (
-          <View style={[styles.status, { backgroundColor: t.card, borderColor: t.line }]}>
-            <View style={[styles.statusDot, { backgroundColor: t.ok }]} />
-            <Text style={[styles.statusTxt, { color: t.mute }]} numberOfLines={1}>{status}</Text>
-          </View>
-        ) : null}
+        <View style={styles.topRight}>
+          {status ? (
+            <View style={[styles.status, { backgroundColor: t.card, borderColor: t.line }]}>
+              <View style={[styles.statusDot, { backgroundColor: t.ok }]} />
+              <Text style={[styles.statusTxt, { color: t.mute }]} numberOfLines={1}>{status}</Text>
+            </View>
+          ) : null}
+          {onLogout ? (
+            <Press3D
+              onPress={onLogout}
+              accessibilityRole="button"
+              accessibilityLabel="Se déconnecter"
+              style={[styles.logout, { backgroundColor: t.card, borderColor: t.line }]}
+            >
+              <Text style={[styles.logoutTxt, { color: t.mute }]}>⏻</Text>
+            </Press3D>
+          ) : null}
+        </View>
       </View>
 
       {/* Onglets avec un indicateur qui glisse */}
@@ -137,6 +149,9 @@ const styles = StyleSheet.create({
   wrap: { paddingHorizontal: 16, paddingTop: 6, paddingBottom: 12, borderBottomWidth: 1 },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
   title: { fontSize: 28, fontWeight: '900', letterSpacing: -0.8 },
+  topRight: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 },
+  logout: { width: 34, height: 34, borderRadius: 17, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  logoutTxt: { fontSize: 16, fontWeight: '900' },
   status: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderRadius: 12, paddingHorizontal: 9, paddingVertical: 4, flexShrink: 1 },
   statusDot: { width: 6, height: 6, borderRadius: 3 },
   statusTxt: { fontSize: 11, fontWeight: '600' },
