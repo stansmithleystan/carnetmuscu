@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { onAuthStateChanged, signOut } from 'firebase/auth';
 import { seanceDuJour, sessionKey, todayFr } from '@shared/data.js';
-import { mergeDirty, PROFILE } from '@shared/dbFormat.js';
-import { EMPTY, LOCAL_UID, loadCache, saveCache, loadRemote, saveSession, saveProfile } from './storage';
+import { mergeDirty, PROFILE, snapshotOf, unchangedSince } from '@shared/dbFormat.js';
+import {
+  EMPTY, LOCAL_UID, loadCache, saveCache, loadPending, savePending, loadRemote, saveSession, saveProfile,
+} from './storage';
 import { auth, isFirebaseConfigured } from './firebase';
 import { useRestTimer } from './useRestTimer';
 import { Enter } from './components/ui';
@@ -24,10 +26,19 @@ function Carnet({ uid, onLogout }) {
   const [view, setView] = useState('log');
   const [seanceId, setSeanceId] = useState(seanceDuJour());
   const dataRef = useRef(data);
-  const dirty = useRef(new Set()); // ce qui reste à envoyer en ligne
+  // ce qui reste à envoyer en ligne ; ce qui n'avait pas pu partir avant la fermeture de la page
+  // est repris, et passe avant la version en ligne
+  const dirty = useRef(null);
+  if (!dirty.current) dirty.current = new Set(local ? [] : loadPending(uid));
   const rest = useRestTimer();
 
   dataRef.current = data;
+
+  // Marque une clé à envoyer en ligne, et garde la liste dans le navigateur
+  const markDirty = (k) => {
+    dirty.current.add(k);
+    if (!local) savePending(uid, [...dirty.current]);
+  };
 
   // Chargement de la version en ligne (la copie du navigateur est déjà affichée)
   useEffect(() => {
@@ -54,13 +65,18 @@ function Carnet({ uid, onLogout }) {
     if (!dirty.current.size) return undefined;
     const id = setTimeout(async () => {
       const keys = [...dirty.current];
+      const sent = dataRef.current;
       setStatus('Enregistrement…');
       try {
         await Promise.all(keys.map((k) => (k === PROFILE
-          ? saveProfile(uid, dataRef.current)
-          : saveSession(uid, k, dataRef.current.sessions[k] || { sets: {} }))));
-        keys.forEach((k) => dirty.current.delete(k));
-        setStatus('Enregistré ✓');
+          ? saveProfile(uid, sent)
+          : saveSession(uid, k, sent.sessions[k] || { sets: {} }))));
+        // une clé modifiée pendant l'envoi reste à envoyer
+        keys.forEach((k) => {
+          if (unchangedSince(dataRef.current, k, snapshotOf(sent, k))) dirty.current.delete(k);
+        });
+        savePending(uid, [...dirty.current]);
+        setStatus(dirty.current.size ? 'Enregistrement…' : 'Enregistré ✓');
       } catch {
         setStatus('Pas de connexion · sera envoyé plus tard');
       }
@@ -79,7 +95,7 @@ function Carnet({ uid, onLogout }) {
   const key = sessionKey(seanceId, week);
 
   const editSession = (fn) => {
-    dirty.current.add(key);
+    markDirty(key);
     setData((prev) => {
       const old = prev.sessions[key] || { sets: {} };
       const session = { ...old, sets: { ...old.sets } };
@@ -114,7 +130,7 @@ function Carnet({ uid, onLogout }) {
   };
 
   const setDate = (value) => {
-    dirty.current.add(key);
+    markDirty(key);
     setData((prev) => {
       const old = prev.sessions[key] || { sets: {} };
       return { ...prev, sessions: { ...prev.sessions, [key]: { ...old, date: value } } };
@@ -122,12 +138,12 @@ function Carnet({ uid, onLogout }) {
   };
 
   const setWeek = (w) => {
-    dirty.current.add(PROFILE);
+    markDirty(PROFILE);
     setData((prev) => ({ ...prev, week: w }));
   };
 
   const setTest = (id, index, value) => {
-    dirty.current.add(PROFILE);
+    markDirty(PROFILE);
     setData((prev) => {
       const values = [...(prev.tests[id] || ['', ''])];
       values[index] = value;

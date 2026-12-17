@@ -19,6 +19,28 @@ export async function loadCache(uid) {
   }
 }
 
+// Liste de ce qui reste à envoyer en ligne, gardée sur le téléphone :
+// si l'appli est fermée avant l'envoi (pas de réseau), rien n'est perdu à la réouverture.
+const pendingKey = (uid) => `carnet-muscu-pending-${uid}`;
+
+export async function loadPending(uid) {
+  try {
+    const raw = await AsyncStorage.getItem(pendingKey(uid));
+    return raw ? JSON.parse(raw) : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+export async function savePending(uid, keys) {
+  try {
+    if (keys.length) await AsyncStorage.setItem(pendingKey(uid), JSON.stringify(keys));
+    else await AsyncStorage.removeItem(pendingKey(uid));
+  } catch (e) {
+    // pas grave : au pire, l'envoi se refera à la prochaine modification
+  }
+}
+
 export async function saveCache(uid, data) {
   try {
     await AsyncStorage.setItem(cacheKey(uid), JSON.stringify(data));

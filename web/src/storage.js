@@ -20,6 +20,27 @@ function read(key) {
 
 export const loadCache = (uid) => read(cacheKey(uid));
 
+// Liste de ce qui reste à envoyer en ligne, gardée dans le navigateur :
+// si la page est fermée avant l'envoi (pas de réseau), rien n'est perdu à la réouverture.
+const pendingKey = (uid) => `carnet-muscu-web-pending-${uid}`;
+
+export function loadPending(uid) {
+  try {
+    return JSON.parse(localStorage.getItem(pendingKey(uid)) || '[]');
+  } catch {
+    return [];
+  }
+}
+
+export function savePending(uid, keys) {
+  try {
+    if (keys.length) localStorage.setItem(pendingKey(uid), JSON.stringify(keys));
+    else localStorage.removeItem(pendingKey(uid));
+  } catch {
+    // pas grave : au pire, l'envoi se refera à la prochaine modification
+  }
+}
+
 export function saveCache(uid, data) {
   try {
     localStorage.setItem(cacheKey(uid), JSON.stringify(data));

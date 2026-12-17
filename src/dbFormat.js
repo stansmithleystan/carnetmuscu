@@ -41,3 +41,10 @@ export function mergeDirty(remote, local, dirtyKeys) {
   });
   return merged;
 }
+
+// Ce qu'on envoie pour une clé « sale » : la séance, ou la semaine + les tests.
+// Les mises à jour sont immuables : si la référence n'a pas changé, rien n'a été modifié pendant l'envoi.
+export const snapshotOf = (data, key) => (key === PROFILE ? [data.week, data.tests] : data.sessions[key]);
+export const unchangedSince = (data, key, snap) => (key === PROFILE
+  ? data.week === snap[0] && data.tests === snap[1]
+  : data.sessions[key] === snap);
