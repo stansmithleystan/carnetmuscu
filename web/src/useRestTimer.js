@@ -1,10 +1,29 @@
 import { useEffect, useRef, useState } from 'react';
 
-// Petit « bip » de fin de repos (le son ne part qu'après un premier toucher, règle des navigateurs)
+// Petit « bip » de fin de repos. Sur iPhone, le son doit être « débloqué » pendant un toucher :
+// unlockAudio() est appelée quand on coche une série, le bip de fin de repos peut alors partir.
 let audio;
+
+export function unlockAudio() {
+  try {
+    // son de type « lecture » : joue même quand l'iPhone est en mode silencieux (iOS 17+)
+    if (navigator.audioSession) navigator.audioSession.type = 'playback';
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    if (audio.state !== 'running') audio.resume();
+    // un son vide, joué pendant le toucher, finit de débloquer le son sur iPhone
+    const src = audio.createBufferSource();
+    src.buffer = audio.createBuffer(1, 1, 22050);
+    src.connect(audio.destination);
+    src.start(0);
+  } catch {
+    // pas de son disponible
+  }
+}
+
 function beep() {
   try {
-    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    if (!audio) return;
+    if (audio.state !== 'running') audio.resume();
     [0, 0.25].forEach((at) => {
       const o = audio.createOscillator();
       const g = audio.createGain();
@@ -23,35 +42,6 @@ function beep() {
 
 export function vibrate(pattern) {
   if (navigator.vibrate) navigator.vibrate(pattern);
-}
-
-// iPhone : Safari ne permet pas de faire vibrer, mais depuis iOS 18 il donne un petit
-// retour haptique quand on bascule un interrupteur (<input switch>). On en garde un
-// invisible et on le bascule. Ne marche que pendant un toucher de l'utilisateur.
-let hapticLabel;
-function iosTick() {
-  try {
-    if (!hapticLabel) {
-      hapticLabel = document.createElement('label');
-      hapticLabel.setAttribute('aria-hidden', 'true');
-      hapticLabel.style.cssText = 'position:fixed;left:-9999px;top:0;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none';
-      const input = document.createElement('input');
-      input.type = 'checkbox';
-      input.setAttribute('switch', '');
-      input.tabIndex = -1;
-      hapticLabel.appendChild(input);
-      document.body.appendChild(hapticLabel);
-    }
-    hapticLabel.click();
-  } catch {
-    // pas de retour haptique disponible
-  }
-}
-
-// Retour haptique au toucher : vibration sur Android, petit « tic » sur iPhone
-export function hapticTap(pattern) {
-  if (navigator.vibrate) navigator.vibrate(pattern);
-  else iosTick();
 }
 
 // Minuteur de repos : start(secondes, nomExercice), addTime(15), stop()
@@ -78,7 +68,6 @@ export function useRestTimer() {
 
   const start = (seconds, label) => {
     buzzed.current = false;
-    if (audio && audio.state === 'suspended') audio.resume();
     setTimer({ end: Date.now() + seconds * 1000, total: seconds, label });
   };
 

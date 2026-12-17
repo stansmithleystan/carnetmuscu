@@ -1,4 +1,4 @@
-import { hapticTap } from '../useRestTimer';
+import { unlockAudio, vibrate } from '../useRestTimer';
 
 // Une série : kg, reps, case « faite » qui se retourne en 3D. prev = [kg, reps] de la semaine précédente.
 export default function SetRow({ label, value, prev, prevWeek, onChange, onToggle }) {
@@ -24,19 +24,31 @@ export default function SetRow({ label, value, prev, prevWeek, onChange, onToggl
           </label>
         ))}
 
-        <button
-          type="button"
+        {/* La case est un <label> qui contient un interrupteur caché : sur iPhone (iOS 18+),
+            le vrai toucher du doigt bascule l'interrupteur, et Safari donne alors un retour haptique.
+            Android vibre avec navigator.vibrate. */}
+        <label
           className={`check ${done ? 'on' : ''}`}
           role="checkbox"
+          tabIndex={0}
           aria-checked={!!done}
           aria-label={`Série ${label} faite`}
-          onClick={() => { hapticTap(done ? 8 : [12, 40, 20]); onToggle(); }}
+          onClick={(e) => {
+            if (e.target.tagName === 'INPUT') return; // le clic relayé à l'interrupteur
+            vibrate(done ? 8 : [12, 40, 20]);
+            unlockAudio();
+            onToggle();
+          }}
+          onKeyDown={(e) => {
+            if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); unlockAudio(); onToggle(); }
+          }}
         >
+          <input type="checkbox" switch="" className="haptic-switch" tabIndex={-1} aria-hidden="true" />
           <span className="check-inner">
             <span className="check-face front">✓</span>
             <span className="check-face back">✓</span>
           </span>
-        </button>
+        </label>
       </div>
 
       {hasPrev ? (
