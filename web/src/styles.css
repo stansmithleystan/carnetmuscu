@@ -89,7 +89,7 @@ h1, h2, p { margin: 0; }
   from { opacity: 0; transform: perspective(1000px) rotateX(50deg) scale(0.7); }
   to { opacity: 1; transform: none; }
 }
-.cover-body { position: relative; }
+.cover-body { position: relative; z-index: 1; }
 .pills { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .pill {
   display: inline-flex; align-items: center; gap: 6px; border: 1px solid; border-radius: 14px;
