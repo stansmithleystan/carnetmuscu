@@ -166,12 +166,14 @@ h1, h2, p { margin: 0; }
 
 .seances { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 10px; }
 .seance {
-  min-height: 46px; border-radius: 14px; border: 1.5px solid var(--line); background: var(--card);
-  display: flex; align-items: center; justify-content: center; gap: 5px; padding: 0 4px;
+  min-width: 0; min-height: 52px; border-radius: 14px; border: 1.5px solid var(--line); background: var(--card);
+  display: flex; align-items: center; gap: 8px; padding: 6px 10px; text-align: left;
 }
+.seance-txt { display: flex; flex-direction: column; min-width: 0; }
+.seance-txt b, .seance-txt small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .seance i { width: 8px; height: 8px; border-radius: 50%; background: var(--c); box-shadow: 0 0 6px var(--c); flex: none; }
 .seance b { font-size: 14px; font-weight: 800; white-space: nowrap; }
-.seance small { font-size: 11px; font-weight: 600; color: var(--mute); }
+.seance small { font-size: 11px; font-weight: 600; color: var(--mute); margin-top: 1px; }
 .seance.on { border-color: var(--c); background: var(--cbg); }
 .seance.on small { color: var(--c); }
 

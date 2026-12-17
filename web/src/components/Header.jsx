@@ -73,8 +73,10 @@ export default function Header({ view, setView, week, setWeek, seanceId, setSean
                 onClick={() => setSeanceId(s.id)}
               >
                 <i />
-                <b>{s.name}</b>
-                <small>{s.tag}</small>
+                <span className="seance-txt">
+                  <b>{s.name}</b>
+                  <small>{s.tag}</small>
+                </span>
               </Press>
             );
           })}

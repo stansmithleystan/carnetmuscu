@@ -28,20 +28,27 @@ export function useLoop(duration, pingPong = false, easing = Easing.linear) {
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
-// Bouton qui s'enfonce en 3D du côté où on appuie
+// Bouton qui s'enfonce du côté où on appuie.
+// Effet de relief en 2D (réduction + léger biais) : une vraie rotation 3D (rotateX / rotateY)
+// faisait apparaître sur iOS un grand triangle sombre par-dessus les boutons voisins.
 export function Press3D({ children, style, onPress, depth = 9, scaleTo = 0.95, hapticKind = 'light', ...rest }) {
-  const p = useRef(new Animated.Value(0)).current;
-  const tx = useRef(new Animated.Value(0)).current;
-  const ty = useRef(new Animated.Value(0)).current;
+  const kx = useRef(new Animated.Value(0)).current;
+  const ky = useRef(new Animated.Value(0)).current;
+  const s = useRef(new Animated.Value(1)).current;
   const size = useRef({ w: 1, h: 1 });
+  const tilt = depth / 4; // degrés de biais au maximum
 
-  const { rotateX, rotateY, scale } = useMemo(() => ({
-    rotateY: Animated.multiply(tx, p).interpolate({ inputRange: [-1, 1], outputRange: [`-${depth}deg`, `${depth}deg`] }),
-    rotateX: Animated.multiply(ty, p).interpolate({ inputRange: [-1, 1], outputRange: [`${depth}deg`, `-${depth}deg`] }),
-    scale: p.interpolate({ inputRange: [0, 1], outputRange: [1, scaleTo] }),
-  }), [p, tx, ty, depth, scaleTo]);
+  const { skewX, skewY } = useMemo(() => ({
+    skewX: kx.interpolate({ inputRange: [-1, 1], outputRange: [`${-tilt}deg`, `${tilt}deg`] }),
+    skewY: ky.interpolate({ inputRange: [-1, 1], outputRange: [`${-tilt}deg`, `${tilt}deg`] }),
+  }), [kx, ky, tilt]);
 
   const clamp = (n) => Math.max(-1, Math.min(1, n));
+  const to = (x, y, scale, spring) => Animated.parallel([
+    Animated.spring(kx, { toValue: x, useNativeDriver: true, ...spring }),
+    Animated.spring(ky, { toValue: y, useNativeDriver: true, ...spring }),
+    Animated.spring(s, { toValue: scale, useNativeDriver: true, ...spring }),
+  ]).start();
 
   return (
     <AnimatedPressable
@@ -49,16 +56,16 @@ export function Press3D({ children, style, onPress, depth = 9, scaleTo = 0.95, h
       onLayout={(e) => { size.current = { w: e.nativeEvent.layout.width || 1, h: e.nativeEvent.layout.height || 1 }; }}
       onPressIn={(e) => {
         const { locationX, locationY } = e.nativeEvent;
-        tx.setValue(clamp(((locationX ?? size.current.w / 2) / size.current.w - 0.5) * 2));
-        ty.setValue(clamp(((locationY ?? size.current.h / 2) / size.current.h - 0.5) * 2));
-        Animated.spring(p, { toValue: 1, useNativeDriver: true, speed: 50, bounciness: 0 }).start();
+        const x = clamp(((locationX ?? size.current.w / 2) / size.current.w - 0.5) * 2);
+        const y = clamp(((locationY ?? size.current.h / 2) / size.current.h - 0.5) * 2);
+        to(-y, x, scaleTo, { speed: 50, bounciness: 0 });
       }}
-      onPressOut={() => Animated.spring(p, { toValue: 0, useNativeDriver: true, speed: 12, bounciness: 14 }).start()}
+      onPressOut={() => to(0, 0, 1, { speed: 12, bounciness: 14 })}
       onPress={(e) => {
         if (hapticKind) haptic(hapticKind);
         if (onPress) onPress(e);
       }}
-      style={[style, { transform: [{ perspective: 600 }, { rotateX }, { rotateY }, { scale }] }]}
+      style={[style, { transform: [{ scale: s }, { skewX }, { skewY }] }]}
     >
       {children}
     </AnimatedPressable>
