@@ -7,6 +7,8 @@ import {
 } from './storage';
 import { auth, isFirebaseConfigured } from './firebase';
 import { useRestTimer } from './useRestTimer';
+import { isPasswordOk } from './passwordFlag';
+import { RULES_NOTICE } from '@shared/passwordRules.js';
 import { Enter } from './components/ui';
 import Cover from './components/Cover';
 import Splash from './components/Splash';
@@ -17,6 +19,7 @@ import SessionView from './components/SessionView';
 import ProgressView from './components/ProgressView';
 import TestsView from './components/TestsView';
 import RestTimer from './components/RestTimer';
+import Account from './components/Account';
 
 function Carnet({ uid, onLogout }) {
   const local = uid === LOCAL_UID;
@@ -24,6 +27,8 @@ function Carnet({ uid, onLogout }) {
   const [loaded, setLoaded] = useState(local);
   const [status, setStatus] = useState(local ? 'Sur ce téléphone' : 'Chargement…');
   const [view, setView] = useState('log');
+  const [account, setAccount] = useState(false); // page « Mon compte »
+  const closeAccount = useCallback(() => setAccount(false), []);
   const [seanceId, setSeanceId] = useState(seanceDuJour());
   const dataRef = useRef(data);
   // ce qui reste à envoyer en ligne ; ce qui n'avait pas pu partir avant la fermeture de la page
@@ -163,7 +168,7 @@ function Carnet({ uid, onLogout }) {
         seanceId={seanceId}
         setSeanceId={(id) => { setSeanceId(id); toTop(); }}
         status={status}
-        onLogout={onLogout}
+        onAccount={onLogout ? () => setAccount(true) : undefined}
       />
       <main className="content">
         <Enter key={view} variant="page">
@@ -183,6 +188,7 @@ function Carnet({ uid, onLogout }) {
         </Enter>
       </main>
       <RestTimer timer={rest.timer} remaining={rest.remaining} addTime={rest.addTime} stop={rest.stop} />
+      {account && onLogout ? <Account onClose={closeAccount} onLogout={onLogout} /> : null}
     </div>
   );
 }
@@ -196,6 +202,14 @@ function Screens() {
   const [, refresh] = useState(0);
 
   useEffect(() => (isFirebaseConfigured ? onAuthStateChanged(auth, setUser) : undefined), []);
+
+  // Session ouverte avant les règles actuelles du mot de passe : déconnectée une fois,
+  // la reconnexion vérifiera le mot de passe
+  const [notice, setNotice] = useState('');
+  const pwOk = !!user && isPasswordOk(user.email);
+  useEffect(() => {
+    if (user && !isPasswordOk(user.email)) { setNotice(RULES_NOTICE); signOut(auth); }
+  }, [user]);
 
   const start = () => {
     window.history.replaceState(null, '', '#carnet');
@@ -214,7 +228,8 @@ function Screens() {
   if (screen === 'cover') return <Cover onStart={start} />;
   if (!isFirebaseConfigured) return <Carnet key={LOCAL_UID} uid={LOCAL_UID} />;
   if (user === undefined) return <div className="center-load"><span className="spinner" /></div>;
-  if (!user) return <Login onBack={back} />;
+  if (!user) return <Login key={notice} notice={notice} onBack={back} />;
+  if (!pwOk) return <div className="center-load"><span className="spinner" /></div>;
   if (!user.emailVerified) return <VerifyEmail key={user.uid} user={user} onVerified={() => refresh((n) => n + 1)} />;
   return <Carnet key={user.uid} uid={user.uid} onLogout={logout} />;
 }

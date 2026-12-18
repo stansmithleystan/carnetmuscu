@@ -11,6 +11,8 @@ import {
 } from './src/storage';
 import { isFirebaseConfigured } from './src/firebaseConfig';
 import { mergeDirty, PROFILE, snapshotOf, unchangedSince } from './src/dbFormat';
+import { isPasswordOk } from './src/passwordFlag';
+import { RULES_NOTICE } from './src/passwordRules';
 import { useTheme } from './src/theme';
 import { useRestTimer } from './src/useRestTimer';
 import CoverScreen from './src/components/CoverScreen';
@@ -22,6 +24,7 @@ import SessionView from './src/components/SessionView';
 import ProgressView from './src/components/ProgressView';
 import TestsView from './src/components/TestsView';
 import RestTimerBar from './src/components/RestTimerBar';
+import AccountScreen from './src/components/AccountScreen';
 import { Enter } from './src/anim';
 
 
@@ -31,6 +34,7 @@ function Carnet({ uid, onLogout }) {
   const [loaded, setLoaded] = useState(false);
   const [status, setStatus] = useState('Chargement…');
   const [view, setView] = useState('log');
+  const [account, setAccount] = useState(false); // page « Mon compte »
   const [seanceId, setSeanceId] = useState(seanceDuJour());
   const dataRef = useRef(data);
   const dirty = useRef(new Set()); // ce qui reste à envoyer à Firestore
@@ -190,7 +194,7 @@ function Carnet({ uid, onLogout }) {
         seanceId={seanceId}
         setSeanceId={(id) => { setSeanceId(id); toTop(); }}
         status={status}
-        onLogout={onLogout}
+        onAccount={onLogout ? () => setAccount(true) : undefined}
       />
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView
@@ -218,6 +222,7 @@ function Carnet({ uid, onLogout }) {
         </ScrollView>
       </KeyboardAvoidingView>
       <RestTimerBar timer={rest.timer} remaining={rest.remaining} addTime={rest.addTime} stop={rest.stop} />
+      {onLogout ? <AccountScreen visible={account} onClose={() => setAccount(false)} onLogout={onLogout} /> : null}
     </SafeAreaView>
   );
 }
@@ -237,6 +242,21 @@ function Screens() {
     if (!isFirebaseConfigured) { setUser(null); return undefined; }
     return onAuthStateChanged(auth, (u) => setUser(u && !u.isAnonymous ? u : null));
   }, []);
+
+  // Session ouverte avant les règles actuelles du mot de passe : déconnectée une fois,
+  // la reconnexion vérifiera le mot de passe
+  const [pwOk, setPwOk] = useState(null); // e-mail vérifié, ou null
+  const [notice, setNotice] = useState('');
+  useEffect(() => {
+    if (!user) return undefined;
+    let on = true;
+    isPasswordOk(user.email).then((ok) => {
+      if (!on) return;
+      if (ok) setPwOk(user.email);
+      else { setNotice(RULES_NOTICE); signOut(auth); }
+    });
+    return () => { on = false; };
+  }, [user]);
 
   const logout = async () => {
     await signOut(auth);
@@ -266,8 +286,16 @@ function Screens() {
     return (
       <>
         <StatusBar style="light" />
-        <LoginScreen onBack={() => setScreen('cover')} />
+        <LoginScreen key={notice} notice={notice} onBack={() => setScreen('cover')} />
       </>
+    );
+  }
+
+  if (pwOk !== user.email) {
+    return (
+      <View style={[styles.center, { backgroundColor: t.bg }]}>
+        <ActivityIndicator color={t.accent} />
+      </View>
     );
   }
 

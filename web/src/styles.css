@@ -417,6 +417,15 @@ h1, h2, p { margin: 0; }
   flex: none; width: 34px; height: 34px; border-radius: 50%;
   border: 1px solid var(--line); background: var(--card); color: var(--mute); font-size: 16px; font-weight: 900;
 }
+.account { position: fixed; inset: 0; z-index: 50; overflow-y: auto; background: var(--bg); animation: account-in 0.3s cubic-bezier(0.2, 0.8, 0.2, 1); }
+@keyframes account-in { from { transform: translateY(40px); opacity: 0; } }
+.account-email { margin-top: 6px; font-size: 22px; font-weight: 900; overflow-wrap: anywhere; }
+.account-h2 { margin: 30px 0 2px; font-size: 26px; font-weight: 900; letter-spacing: -0.6px; }
+.pw-rules { margin: 10px 0 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+.pw-rules li { display: flex; align-items: center; color: var(--mute); font-size: 13px; font-weight: 600; transition: color 0.2s; }
+.pw-rules li > span[aria-hidden] { width: 20px; font-weight: 900; }
+.pw-rules li.ok { color: var(--ok); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .center-load { min-height: 100dvh; display: grid; place-items: center; }
 .spinner {
   display: inline-block; width: 22px; height: 22px; border-radius: 50%;

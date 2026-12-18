@@ -4,30 +4,43 @@ import {
 } from 'firebase/auth';
 import { COLORS } from '@shared/data.js';
 import { messageErreur } from '@shared/authMessages.js';
+import { passwordError, PASSWORD_HINT, LOGIN_WEAK } from '@shared/passwordRules.js';
+import { markPasswordOk } from '../passwordFlag';
+import PasswordChecklist from './PasswordChecklist';
 import { auth } from '../firebase';
 import { Enter, Plate3D, Press } from './ui';
 
 // Page d'identification : connexion, création de compte (avec mail de confirmation), mot de passe oublié
-export default function Login({ onBack }) {
+export default function Login({ onBack, notice }) {
   const [mode, setMode] = useState('login'); // 'login' | 'signup'
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [info, setInfo] = useState('');
+  const [info, setInfo] = useState(notice || '');
   const signup = mode === 'signup';
 
   const submit = async (e) => {
     e.preventDefault();
     setError('');
     setInfo('');
+    if (signup && passwordError(password)) {
+      setError(passwordError(password));
+      return;
+    }
     if (signup && password !== confirm) {
       setError('Les deux mots de passe ne correspondent pas.');
       return;
     }
+    // compte créé avant les règles actuelles : il doit choisir un nouveau mot de passe
+    if (!signup && password && passwordError(password)) {
+      setError(LOGIN_WEAK);
+      return;
+    }
     setBusy(true);
     try {
+      if (email.trim() && password) await markPasswordOk(email);
       if (signup) {
         // le mail de confirmation part depuis l'écran suivant (VerifyEmail)
         await createUserWithEmailAndPassword(auth, email.trim(), password);
@@ -86,10 +99,11 @@ export default function Login({ onBack }) {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               autoComplete={signup ? 'new-password' : 'current-password'}
-              placeholder={signup ? '6 caractères minimum' : ''}
+              placeholder={signup ? PASSWORD_HINT : ''}
               required
             />
           </label>
+          {signup && <PasswordChecklist password={password} />}
           {signup && (
             <label className="auth-field">
               <span>Confirme le mot de passe</span>

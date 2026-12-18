@@ -9,13 +9,16 @@ import {
 } from 'firebase/auth';
 import { auth } from '../firebase';
 import { messageErreur } from '../authMessages';
+import { passwordError, PASSWORD_HINT, LOGIN_WEAK } from '../passwordRules';
+import { markPasswordOk } from '../passwordFlag';
+import PasswordChecklist from './PasswordChecklist';
 import { COLORS } from '../data';
 import { useTheme, shade } from '../theme';
 import { Enter, Press3D } from '../anim';
 import Plate3D from './Plate3D';
 
 // Page d'identification : connexion, création de compte (avec mail de confirmation), mot de passe oublié
-export default function LoginScreen({ onBack }) {
+export default function LoginScreen({ onBack, notice }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const [mode, setMode] = useState('login'); // 'login' | 'signup'
@@ -24,7 +27,7 @@ export default function LoginScreen({ onBack }) {
   const [confirm, setConfirm] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [info, setInfo] = useState('');
+  const [info, setInfo] = useState(notice || '');
   const [focus, setFocus] = useState(null);
 
   const signup = mode === 'signup';
@@ -32,12 +35,22 @@ export default function LoginScreen({ onBack }) {
   const submit = async () => {
     setError('');
     setInfo('');
+    if (signup && passwordError(password)) {
+      setError(passwordError(password));
+      return;
+    }
     if (signup && password !== confirm) {
       setError('Les deux mots de passe ne correspondent pas.');
       return;
     }
+    // compte créé avant les règles actuelles : il doit choisir un nouveau mot de passe
+    if (!signup && password && passwordError(password)) {
+      setError(LOGIN_WEAK);
+      return;
+    }
     setBusy(true);
     try {
+      if (email.trim() && password) await markPasswordOk(email);
       if (signup) {
         // le mail de confirmation part depuis l'écran suivant (VerifyEmailScreen)
         await createUserWithEmailAndPassword(auth, email.trim(), password);
@@ -123,11 +136,12 @@ export default function LoginScreen({ onBack }) {
             secureTextEntry
             textContentType={signup ? 'newPassword' : 'password'}
             autoComplete={signup ? 'new-password' : 'password'}
-            placeholder={signup ? '6 caractères minimum' : ''}
+            placeholder={signup ? PASSWORD_HINT : ''}
             returnKeyType={signup ? 'next' : 'go'}
             onSubmitEditing={signup ? undefined : submit}
             {...props('pw')}
           />
+          {signup && <PasswordChecklist password={password} />}
 
           {signup && (
             <>

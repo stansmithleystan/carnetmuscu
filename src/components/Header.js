@@ -45,7 +45,7 @@ function WeekPill({ w, on, onPress }) {
   );
 }
 
-export default function Header({ view, setView, week, setWeek, seanceId, setSeanceId, status, onLogout }) {
+export default function Header({ view, setView, week, setWeek, seanceId, setSeanceId, status, onAccount }) {
   const t = useTheme();
   const idx = VIEWS.findIndex((v) => v.id === view);
   const [segW, setSegW] = useState(0);
@@ -70,14 +70,14 @@ export default function Header({ view, setView, week, setWeek, seanceId, setSean
               <Text style={[styles.statusTxt, { color: t.mute }]} numberOfLines={1}>{status}</Text>
             </View>
           ) : null}
-          {onLogout ? (
+          {onAccount ? (
             <Press3D
-              onPress={onLogout}
+              onPress={onAccount}
               accessibilityRole="button"
-              accessibilityLabel="Se déconnecter"
+              accessibilityLabel="Mon compte"
               style={[styles.logout, { backgroundColor: t.card, borderColor: t.line }]}
             >
-              <Text style={[styles.logoutTxt, { color: t.mute }]}>⏻</Text>
+              <Text style={[styles.logoutTxt, { color: t.mute }]}>{'⚙\uFE0E'}</Text>
             </Press3D>
           ) : null}
         </View>
