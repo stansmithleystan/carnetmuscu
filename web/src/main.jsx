@@ -2,6 +2,9 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App.jsx';
 import './styles.css';
+import { setupNotifications } from './notify';
+
+setupNotifications();
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

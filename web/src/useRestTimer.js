@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
+import { clockTime } from '@shared/data.js';
+import { askNotifications, closeRest, showRest } from './notify';
 
 // Petit « bip » de fin de repos. Sur iPhone, le son doit être « débloqué » pendant un toucher :
 // unlockAudio() est appelée quand on coche une série, le bip de fin de repos peut alors partir.
 let audio;
 
 export function unlockAudio() {
+  askNotifications(); // demande d'autorisation des notifications, elle aussi pendant un toucher
   try {
     // son de type « lecture » : joue même quand l'iPhone est en mode silencieux (iOS 17+)
     if (navigator.audioSession) navigator.audioSession.type = 'playback';
@@ -49,35 +52,63 @@ export function useRestTimer() {
   const [timer, setTimer] = useState(null); // { end, total, label }
   const [remaining, setRemaining] = useState(0);
   const buzzed = useRef(false);
+  const warned = useRef(false); // alerte des 10 s déjà donnée
 
   useEffect(() => {
     if (!timer) return undefined;
+    const exercise = timer.label || 'série suivante';
     const tick = () => {
       const r = Math.max(0, Math.round((timer.end - Date.now()) / 1000));
       setRemaining(r);
+      // 10 s avant la fin (seulement pour un repos plus long) : vibration, et notification si la page est cachée
+      if (r > 0 && r <= 10 && !warned.current) {
+        warned.current = true;
+        if (timer.total > 12 && timer.end - Date.now() > 8000) {
+          vibrate(150);
+          if (document.hidden) showRest('Plus que 10 s ⏱', `Prépare-toi : ${exercise}`, true);
+        }
+      }
       if (r === 0 && !buzzed.current) {
         buzzed.current = true;
         vibrate([300, 150, 300]);
         beep();
+        if (document.hidden) showRest('Repos terminé 💪', `C'est reparti : ${exercise}`, true);
+        else closeRest();
+      }
+    };
+    // Page cachée pendant le repos : le décompte s'affiche en notification ; page revenue : on la retire
+    const onVisibility = () => {
+      if (!document.hidden) { closeRest(); return; }
+      if (timer.end - Date.now() > 1000) {
+        showRest(`Repos · ${exercise}`, `Reprise à ${clockTime(timer.end)}`);
       }
     };
     tick();
     const id = setInterval(tick, 250);
-    return () => clearInterval(id);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
   }, [timer]);
 
   const start = (seconds, label) => {
     buzzed.current = false;
+    warned.current = false;
     setTimer({ end: Date.now() + seconds * 1000, total: seconds, label });
   };
 
   const addTime = (seconds) => {
     if (!timer) return;
     buzzed.current = false;
+    warned.current = false;
     setTimer({ ...timer, end: Math.max(timer.end, Date.now()) + seconds * 1000, total: timer.total + seconds });
   };
 
-  const stop = () => setTimer(null);
+  const stop = () => {
+    closeRest();
+    setTimer(null);
+  };
 
   return { timer, remaining, start, addTime, stop };
 }
