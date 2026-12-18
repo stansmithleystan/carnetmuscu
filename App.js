@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ScrollView, KeyboardAvoidingView, Platform, ActivityIndicator, View, Text, StyleSheet } from 'react-native';
+import { AppState, ScrollView, KeyboardAvoidingView, Platform, ActivityIndicator, View, Text, StyleSheet } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { onAuthStateChanged, signOut } from 'firebase/auth';
@@ -111,6 +111,15 @@ function Carnet({ uid, onLogout }) {
     }, 800);
     return () => clearTimeout(id);
   }, [data, loaded, uid]);
+
+  // Renvoie ce qui n'a pas pu partir quand on revient dans l'appli (le réseau a pu revenir entre-temps)
+  useEffect(() => {
+    if (uid === LOCAL_UID) return undefined;
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active' && dirty.current.size) setData((d) => ({ ...d }));
+    });
+    return () => sub.remove();
+  }, [uid]);
 
   const week = data.week;
   const key = sessionKey(seanceId, week);

@@ -6,6 +6,17 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
+    # seulement quand l'appli mobile change (pas pour le site seul) : les minutes Mac coûtent cher
+    paths:
+      - 'App.js'
+      - 'index.js'
+      - 'app.json'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'assets/**'
+      - 'src/**'
+      - 'scripts/build-ipa.sh'
+      - '.github/workflows/build-ios.yml'
 
 jobs:
   ipa:

@@ -36,6 +36,9 @@ yarn-error.*
 # typescript
 *.tsbuildinfo
 
+# .ipa construit par scripts/build-ipa.sh
+build/
+
 # generated native folders
 /ios
 /android
